@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>বন্ধু সমবায় সমিতি — ঋণ ও লাভের হিসাব</title>
+  <style>
+    :root {
+      --bg: #f3f6f8;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Noto Sans Bengali", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.18);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header small { opacity: 0.92; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, input, select {
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    button.primary { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #fff; color: var(--text); cursor: pointer; font-weight: 600; }
+    button.danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; cursor: pointer; padding: 4px 8px; font-size: 0.8rem; }
+    .wrap { max-width: 1320px; margin: 18px auto; padding: 0 14px 40px; }
+    .toolbar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.78rem; color: var(--muted); }
+    .table-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 980px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 7px; text-align: center; }
+    th { background: #e2e8f0; font-weight: 700; }
+    td.name-col { text-align: left; font-weight: 600; }
+    td.editable { cursor: pointer; background: #fcfdfd; }
+    td.editable:hover { background: #ecfdf5; }
+    tfoot td { font-weight: 700; background: #f1f5f9; }
+    .summary-box {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .summary-table {
+      width: 360px;
+      min-width: unset;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .summary-table td:first-child { text-align: right; background: #f8fafc; font-weight: 700; }
+    .summary-table td:last-child { text-align: right; font-weight: 700; width: 140px; }
+    @media print {
+      header .actions, .toolbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .table-box { border: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">বস</div>
+      <div>
+        <h1>বন্ধু সমবায় সমিতি</h1>
+        <small>বাহাদুরাবাদ • ঋণ ও লাভের হিসাব (যেকোনো সেলে ক্লিক করে এডিট করুন)</small>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="secondary" onclick="exportJSON()">ব্যাকআপ</button>
+      <label class="secondary" style="padding:8px 10px;border-radius:7px;cursor:pointer;">
+        রিস্টোর <input type="file" accept=".json" onchange="importJSON(event)" hidden />
+      </label>
+      <button class="secondary" onclick="window.print()">প্রিন্ট</button>
+      <button class="danger" onclick="resetDefault()">ডিফল্ট শিট</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <form class="toolbar" onsubmit="addRow(event)">
+      <div class="field">
+        <label>নাম</label>
+        <input id="inName" required placeholder="সদস্যের নাম" />
+      </div>
+      <div class="field">
+        <label>মোট ঋণ</label>
+        <input id="inLoan" type="number" min="0" required placeholder="10000" />
+      </div>
+      <div class="field">
+        <label>মাসিক লাভের হার (%)</label>
+        <input id="inRate" type="number" step="0.1" value="5" />
+      </div>
+      <div class="field">
+        <label>লাভের মাস বাকি</label>
+        <input id="inDueMonths" type="number" min="0" value="0" />
+      </div>
+      <div class="field">
+        <label>লাভের টাকা জমা</label>
+        <input id="inPaid" type="number" min="0" value="0" />
+      </div>
+      <div class="field">
+        <label>১০% লাভের টাকা (ঐচ্ছিক)</label>
+        <input id="inTenPct" type="number" min="0" placeholder="অটো হবে" />
+      </div>
+      <button class="primary" type="submit">+ সদস্য যোগ</button>
+    </form>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>ক্রমিক নং</th>
+            <th>নাম</th>
+            <th>মোট ঋণ</th>
+            <th>প্রতি মাসের লাভ</th>
+            <th>লাভের মাস বাকি</th>
+            <th>লাভের মোট টাকা</th>
+            <th>লাভের টাকা জমা</th>
+            <th>১০% লাভের টাকা</th>
+            <th class="no-print">মুছুন</th>
+          </tr>
+        </thead>
+        <tbody id="sheetBody"></tbody>
+        <tfoot id="sheetFoot"></tfoot>
+      </table>
+    </div>
+
+    <div class="summary-box">
+      <table class="summary-table">
+        <tbody>
+          <tr><td>লাভের টাকা</td><td id="sumProfit">০</td></tr>
+          <tr>
+            <td>সঞ্চয় এর টাকা <span class="no-print" style="font-weight:400;cursor:pointer;color:#0f766e;" onclick="editSavings()">[বদলান]</span></td>
+            <td id="sumSavings">০</td>
+          </tr>
+          <tr><td>সর্বমোট টাকা</td><td id="sumGrand">০</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "bondhu_somobay_somiti_v1";
+    const initialRows = [
+      ["তপু", 10000, 500, 0, 500, 0],
+      ["আলি হোসেন", 10000, 500, 2, 0, 50],
+      ["নির আশা", 21000, 1050, 2, 0, 100],
+      ["বিল্লাল", 10000, 500, 0, 500, 0],
+      ["আসলাম", 20000, 1000, 2, 0, 100],
+      ["সাহেব আলি", 15000, 750, 0, 750, 0],
+      ["আবু সাইদ", 10000, 500, 0, 500, 0],
+      ["রায়হান", 20000, 1000, 0, 1600, 60],
+      ["সজিরন", 1000, 50, 0, 50, 0],
+      ["রবিউল", 6000, 300, 0, 300, 0],
+      ["মোজাহার", 15000, 750, 0, 750, 0],
+      ["আব্দুর রশিদ", 10000, 500, 0, 500, 0],
+      ["জাকারিয়া", 10000, 500, 0, 500, 0],
+      ["মাহমুদুল", 10000, 500, 2, 0, 150],
+      ["দুলাল", 20000, 1000, 0, 1000, 0],
+      ["উজ্জ্বল", 20000, 1000, 2, 0, 100],
+      ["রাজ্জাক", 2000, 100, 0, 100, 0],
+      ["তফিরন", 30000, 1500, 0, 1500, 0],
+      ["সোবাইদুল", 10000, 500, 0, 500, 0],
+      ["শহিদুল", 17000, 850, 0, 850, 0],
+      ["আকুয়াত", 10000, 500, 2, 0, 50],
+      ["ফজল মিয়া", 20000, 1000, 0, 1000, 0],
+      ["আনছার আলি", 15000, 750, 0, 750, 0],
+      ["শহ কামাল", 10000, 500, 2, 0, 50],
+      ["সালমা আক্তার", 10000, 500, 0, 500, 0]
+    ].map(([name, loan, monthlyProfit, dueMonths, paid, tenPct], i) => ({
+      id: "r_" + (i + 1),
+      name,
+      loan,
+      monthlyProfit,
+      dueMonths,
+      paid,
+      tenPctManual: tenPct || null
+    }));
+
+    let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
+      savings: 0,
+      rows: initialRows
+    };
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      render();
+    }
+    function bn(n) {
+      return Number(n || 0).toLocaleString("bn-BD");
+    }
+    function calcRow(r) {
+      const monthsCount = (r.dueMonths || 0) > 0 ? r.dueMonths : 1;
+      const totalProfit = r.paid > 0 && r.dueMonths === 0 ? r.paid : r.monthlyProfit * monthsCount;
+      const tenPct = r.tenPctManual !== null && r.tenPctManual !== undefined
+        ? r.tenPctManual
+        : (r.dueMonths > 0 ? Math.round(totalProfit * 0.1) : 0);
+      return { totalProfit, tenPct };
+    }
+    function addRow(e) {
+      e.preventDefault();
+      const loan = Number(inLoan.value) || 0;
+      const rate = Number(inRate.value) || 0;
+      const dueMonths = Number(inDueMonths.value) || 0;
+      const paid = Number(inPaid.value) || 0;
+      const tenVal = inTenPct.value === "" ? null : Number(inTenPct.value);
+      state.rows.push({
+        id: "r_" + Date.now(),
+        name: inName.value.trim(),
+        loan,
+        monthlyProfit: Math.round((loan * rate) / 100),
+        dueMonths,
+        paid,
+        tenPctManual: tenVal
+      });
+      e.target.reset();
+      inRate.value = rate;
+      save();
+    }
+    function editCell(id, field) {
+      const row = state.rows.find(r => r.id === id);
+      if (!row) return;
+      const current = field === "tenPctManual" ? calcRow(row).tenPct : row[field];
+      const next = prompt("নতুন মান লিখুন:", current);
+      if (next === null) return;
+      if (field === "name") {
+        row.name = next.trim() || row.name;
+      } else {
+        const num = Number(next);
+        if (Number.isNaN(num)) return alert("সঠিক সংখ্যা লিখুন");
+        row[field] = num;
+      }
+      save();
+    }
+    function deleteRow(id) {
+      state.rows = state.rows.filter(r => r.id !== id);
+      save();
+    }
+    function editSavings() {
+      const next = prompt("সঞ্চয় এর টাকা লিখুন:", state.savings || 0);
+      if (next === null) return;
+      const num = Number(next);
+      if (Number.isNaN(num)) return alert("সঠিক সংখ্যা লিখুন");
+      state.savings = num;
+      save();
+    }
+    function resetDefault() {
+      if (!confirm("সব পরিবর্তন মুছে শুরুর শিটে ফিরবেন?")) return;
+      state = { savings: 0, rows: structuredClone(initialRows) };
+      save();
+    }
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "bondhu-somobay-somiti-backup.json";
+      a.click();
+    }
+    function importJSON(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = JSON.parse(reader.result);
+          save();
+        } catch { alert("সঠিক JSON ফাইল নয়"); }
+      };
+      reader.readAsText(file);
+    }
+    function render() {
+      let totLoan = 0, totMonthly = 0, totProfit = 0, totPaid = 0, totTen = 0;
+
+      sheetBody.innerHTML = state.rows.map((r, idx) => {
+        const c = calcRow(r);
+        totLoan += Number(r.loan || 0);
+        totMonthly += Number(r.monthlyProfit || 0);
+        totProfit += Number(c.totalProfit || 0);
+        totPaid += Number(r.paid || 0);
+        totTen += Number(c.tenPct || 0);
+        return `
+          <tr>
+            <td>${bn(idx + 1)}</td>
+            <td class="name-col editable" onclick="editCell('${r.id}','name')">${r.name}</td>
+            <td class="editable" onclick="editCell('${r.id}','loan')">${bn(r.loan)}</td>
+            <td class="editable" onclick="editCell('${r.id}','monthlyProfit')">${bn(r.monthlyProfit)}</td>
+            <td class="editable" onclick="editCell('${r.id}','dueMonths')">${r.dueMonths ? bn(r.dueMonths) : ""}</td>
+            <td>${bn(c.totalProfit)}</td>
+            <td class="editable" onclick="editCell('${r.id}','paid')">${r.paid ? bn(r.paid) : ""}</td>
+            <td class="editable" onclick="editCell('${r.id}','tenPctManual')">${c.tenPct ? bn(c.tenPct) : ""}</td>
+            <td class="no-print"><button class="danger" onclick="deleteRow('${r.id}')">মুছুন</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      sheetFoot.innerHTML = `
+        <tr>
+          <td colspan="2">মোট</td>
+          <td>${bn(totLoan)}</td>
+          <td>${bn(totMonthly)}</td>
+          <td></td>
+          <td>${bn(totProfit)}</td>
+          <td>${bn(totPaid)}</td>
+          <td>${bn(totTen)}</td>
+          <td class="no-print"></td>
+        </tr>
+      `;
+
+      const profitSum = totProfit + totTen;
+      sumProfit.textContent = bn(profitSum);
+      sumSavings.textContent = bn(state.savings || 0);
+      sumGrand.textContent = bn(profitSum + Number(state.savings || 0));
+    }
+    render();
+  </script>
+</body>
+</html>
